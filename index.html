@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Assistant</title>
+    <style>
+        /* Basic styling to make it look like a chat app */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            margin: 0;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 600px;
+            height: 90vh;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 18px;
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+
+        .user {
+            background-color: #007bff;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .assistant {
+            background-color: #e9e9eb;
+            color: #000;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .loading {
+            align-self: flex-start;
+            color: #666;
+        }
+
+        .input-area {
+            display: flex;
+            padding: 15px;
+            border-top: 1px solid #ddd;
+            background-color: #f8f8f8;
+        }
+
+        #message-input {
+            flex: 1;
+            padding: 10px 15px;
+            border-radius: 20px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+            margin-right: 10px;
+        }
+        
+        #message-input:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+
+        #send-button {
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        #send-button:hover {
+            background-color: #0056b3;
+        }
+
+        #send-button:disabled {
+            background-color: #a0c7ff;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="messages" id="messages-container">
+            <!-- Chat messages will be appended here -->
+             <div class="message assistant">
+                Hello! How can I help you today?
+            </div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="message-input" placeholder="Ask anything...">
+            <button id="send-button">Send</button>
+        </div>
+    </div>
+
+    <script>
+        // Get references to the HTML elements
+        const messagesContainer = document.getElementById('messages-container');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+
+        // Function to add a message to the chat window
+        function addMessage(sender, text) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', sender); // 'user' or 'assistant'
+            messageElement.textContent = text;
+            messagesContainer.appendChild(messageElement);
+            // Scroll to the latest message
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Function to handle sending the message
+        async function handleSendMessage() {
+            const userMessage = messageInput.value.trim();
+            if (userMessage === '') return;
+
+            // 1. Display the user's message immediately
+            addMessage('user', userMessage);
+            messageInput.value = '';
+            sendButton.disabled = true;
+
+            // 2. Show a loading indicator
+            const loadingIndicator = document.createElement('div');
+            loadingIndicator.classList.add('message', 'loading');
+            loadingIndicator.textContent = '● ● ●';
+            messagesContainer.appendChild(loadingIndicator);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            try {
+                // 3. Send the user's message to our secure backend function
+                // IMPORTANT: The '/api/chat' path points to our serverless function
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ prompt: userMessage }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('Something went wrong. Please try again.');
+                }
+
+                const data = await response.json();
+                
+                // 4. Remove loading indicator and display the AI's response
+                messagesContainer.removeChild(loadingIndicator);
+                addMessage('assistant', data.response);
+
+            } catch (error) {
+                messagesContainer.removeChild(loadingIndicator);
+                addMessage('assistant', error.message);
+                console.error('Error fetching AI response:', error);
+            } finally {
+                sendButton.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        // Add event listeners for the send button and Enter key
+        sendButton.addEventListener('click', handleSendMessage);
+        messageInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                handleSendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
